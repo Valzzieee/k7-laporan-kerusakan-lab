@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="id"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Admin | Pelaporan Komputer Lab</title>
+<link rel="icon" href="img/logo1.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body data-page="admin">
+<header class="site-header"><div class="wrap header-in">
+<a class="brand" href="index.html"><img src="img/logo1.png" alt="" width="44" height="44"><span class="brand-text"><strong>Pelaporan Komputer</strong><small>SMK Brantas Karangkates</small></span></a>
+<nav class="nav" aria-label="Menu utama"><a href="index.html">Beranda</a><a href="list.html">Lihat</a><a href="admin.html" aria-current="page">Dashboard</a><a href="aboutus.html">Tentang</a><a href="form.html" class="nav-cta">Lapor</a></nav>
+</div></header>
+
+<main class="wrap admin-wrap">
+    <div class="page-head">
+        <p class="eyebrow">Panel pengelola</p>
+        <h1>Dashboard Admin Lab</h1>
+        <p>Kelola status komputer dan tindak lanjuti laporan kerusakan.</p>
+    </div>
+
+    <div class="stat-grid" id="adminStats" aria-label="Ringkasan"></div>
+
+    <section class="admin-section" aria-labelledby="secPc">
+        <div class="admin-section-head">
+            <div><h2 id="secPc">Kelola kondisi komputer</h2><p>Pilih lab, lalu klik komputer yang ingin diperbarui.</p></div>
+            <div class="admin-tools">
+                <label class="sr-only" for="adminLab">Pilih laboratorium</label>
+                <select id="adminLab"></select>
+                <div class="seg" id="adminFilter" role="group" aria-label="Tampilkan komputer">
+                    <button type="button" aria-pressed="true" data-f="all">Semua</button>
+                    <button type="button" aria-pressed="false" data-f="issue">Bermasalah</button>
+                </div>
+            </div>
+        </div>
+        <p id="adminLabSummary" class="admin-summary" aria-live="polite"></p>
+        <div id="adminComputers" class="admin-computer-grid"></div>
+    </section>
+
+    <section class="admin-section" aria-labelledby="secRep">
+        <div class="admin-section-head"><div><h2 id="secRep">Laporan masuk</h2><p>Perbarui status penanganan setiap laporan.</p></div></div>
+        <div class="table-scroll"><table class="admin-table">
+            <thead><tr><th>Nomor</th><th>Pelapor</th><th>Lokasi</th><th>Keluhan</th><th>Status</th></tr></thead>
+            <tbody id="adminReports"></tbody>
+        </table></div>
+    </section>
+</main>
+
+<dialog id="editDialog" class="pc-dialog" aria-labelledby="editTitle">
+    <form class="pc-card edit-card" id="editForm" method="dialog">
+        <button type="button" class="pc-close" id="editClose" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <h2 id="editTitle" class="pc-title">Ubah kondisi</h2>
+        <p class="pc-sub" id="editSub"></p>
+        <fieldset class="form-group" style="margin-top:20px">
+            <legend>Kondisi komputer</legend>
+            <div class="choice-row">
+                <label class="choice ringan"><input type="radio" name="editStatus" value="baik"><span><b>Baik</b><small>Siap dipakai</small></span></label>
+                <label class="choice sedang"><input type="radio" name="editStatus" value="diperbaiki"><span><b>Diperbaiki</b><small>Sedang ditangani</small></span></label>
+                <label class="choice parah"><input type="radio" name="editStatus" value="rusak"><span><b>Rusak</b><small>Belum bisa dipakai</small></span></label>
+            </div>
+        </fieldset>
+        <div class="form-group">
+            <label for="editNote">Keterangan <span class="opt">(opsional)</span></label>
+            <textarea id="editNote" rows="3" maxlength="140" placeholder="Contoh: Penggantian RAM oleh teknisi."></textarea>
+        </div>
+        <div class="pc-actions">
+            <button type="button" class="btn btn-ghost" id="editCancel">Batal</button>
+            <button type="submit" class="btn">Simpan perubahan</button>
+        </div>
+    </form>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<footer class="site-footer"><div class="wrap"><div class="f-bottom">Copyright &copy;2026 - Kelompok 7</div></div></footer>
+<script src="data.js"></script><script src="script.js" defer></script>
+</body></html>
