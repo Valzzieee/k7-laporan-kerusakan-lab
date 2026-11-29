@@ -95,8 +95,12 @@
         if (user.role === 'admin' && !nav.querySelector('[href="admin.html"]')) {
             var a = el('a', '', 'Dashboard');
             a.href = 'admin.html';
-            nav.appendChild(a);
+            // Letakkan Dashboard sebelum menu Tentang agar urutan navbar konsisten.
+            var aboutLink = nav.querySelector('[href="aboutus.html"]');
+            if (aboutLink) nav.insertBefore(a, aboutLink);
+            else nav.appendChild(a);
         }
+        // Tombol Keluar selalu menjadi item terakhir pada navbar.
         nav.appendChild(logout);
     }
 
