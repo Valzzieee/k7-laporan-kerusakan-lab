@@ -156,7 +156,22 @@
             }));
             var next = new URLSearchParams(location.search).get('next');
             if (account.role === 'admin') location.href = 'admin.html';
-            else location.href = next && !next.includes('admin.html') ? next : 'index.html';
+            else {
+                var destination = null;
+                if (next) {
+                    try {
+                        var target = new URL(next, location.href);
+                        if (target.origin === location.origin &&
+                            target.pathname !== location.pathname &&
+                            !target.pathname.endsWith('/admin.html')) {
+                            destination = target.pathname + target.search + target.hash;
+                        }
+                    } catch (e) {
+                        destination = null;
+                    }
+                }
+                location.href = destination || 'index.html';
+            }
         });
         var pwBtn = $('#pwToggle');
         if (pwBtn) pwBtn.addEventListener('click', function () {
