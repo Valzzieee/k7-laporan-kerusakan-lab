@@ -48,6 +48,13 @@
         document.addEventListener('click', function (e) { if (!e.target.closest('.header-in')) set(false); });
     }
 
+    /* Jalankan fungsi saat data lab/laporan diubah dari tab lain (event 'storage') */
+    function onDataChange(fn) {
+        window.addEventListener('storage', function (e) {
+            if (e.key === null || K.STORAGE_KEYS.indexOf(e.key) >= 0) fn();
+        });
+    }
+
     var toastTimer;
     function toast(msg) {
         var t = $('#toast');
@@ -332,16 +339,26 @@
                 td.setAttribute('data-label', 'Status');
                 var select = document.createElement('select');
                 select.setAttribute('aria-label', 'Status laporan ' + r.id);
-                ['Menunggu', 'Diproses', 'Selesai', 'Ditolak'].forEach(function (v) {
+                K.REPORT_STATUSES.forEach(function (v) {
                     var op = document.createElement('option'); op.value = v; op.textContent = v; select.appendChild(op);
                 });
                 select.value = r.statusLaporan || 'Menunggu';
                 select.className = 'rep-status rs-' + select.value.toLowerCase();
                 select.addEventListener('change', function () {
-                    K.updateReport(r.id, select.value);
+                    var res = K.updateReport(r.id, select.value);
+                    if (!res) {
+                        toast('Gagal menyimpan. Penyimpanan browser penuh atau dinonaktifkan.');
+                        select.value = r.statusLaporan || 'Menunggu';
+                        return;
+                    }
+                    r.statusLaporan = select.value;
                     select.className = 'rep-status rs-' + select.value.toLowerCase();
-                    renderStats();
-                    toast('Status laporan ' + r.id + ': ' + select.value.toLowerCase());
+                    renderStats(); renderComputers();
+                    var msg = 'Status laporan ' + r.id + ': ' + select.value.toLowerCase();
+                    if (res.pcChanged) {
+                        msg += ' · Lab ' + res.lab + ' komputer ' + res.n + ' kini ' + K.STATUS[res.pcStatus].label.toLowerCase();
+                    }
+                    toast(msg);
                 });
                 td.appendChild(select); tr.appendChild(td); body.appendChild(tr);
             });
@@ -357,6 +374,11 @@
         renderStats();
         renderComputers();
         renderReports();
+        /* data berubah dari tab lain (mis. laporan baru masuk) -> segarkan tanpa reload */
+        onDataChange(function () {
+            if (dlg.open) return;
+            renderStats(); renderComputers(); renderReports();
+        });
     }
 
     function pct(n, total) { return (n / total * 100).toFixed(2) + '%'; }
@@ -424,6 +446,7 @@
        ================================================================== */
     function initList() {
         var ul = $('#labList');
+        ul.innerHTML = '';
         for (var l = 1; l <= K.LAB_COUNT; l++) {
             var s = K.labSummary(l);
             var flags = '';
@@ -615,6 +638,7 @@
         selLab.addEventListener('change', updateHint);
         inPc.addEventListener('input', updateHint);
         updateHint();
+        onDataChange(updateHint);
 
         form.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -640,14 +664,10 @@
             }
 
             send.then(function () {
-                try {
-                    var all = JSON.parse(localStorage.getItem('kik_laporan') || '[]');
-                    all.push(data);
-                    localStorage.setItem('kik_laporan', JSON.stringify(all));
-                } catch (err) {}
+                if (!K.addReport(data)) throw new Error('storage');
                 showSuccess(data);
             }).catch(function () {
-                errBox.textContent = 'Laporan belum terkirim. Periksa koneksi internet, lalu coba kirim lagi.';
+                errBox.textContent = 'Laporan belum terkirim. Periksa koneksi internet dan pengaturan penyimpanan browser, lalu coba lagi.';
                 errBox.classList.add('show');
             }).then(function () {
                 btn.disabled = false;
@@ -678,6 +698,15 @@
             success.hidden = true;
             main.hidden = false;
             window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    }
+
+    /* Halaman beranda, daftar, dan denah lab dimuat ulang otomatis jika data berubah di tab lain */
+    if (page === 'home' || page === 'list' || page === 'lab') {
+        onDataChange(function () {
+            var open = document.querySelector('dialog[open]');
+            if (open) open.addEventListener('close', function () { location.reload(); }, { once: true });
+            else location.reload();
         });
     }
 
