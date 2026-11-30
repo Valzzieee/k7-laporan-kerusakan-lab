@@ -97,6 +97,17 @@
                             </div>
                         </fieldset>
 
+                        <div class="form-group">
+                            <label for="foto">Foto kerusakan <span class="opt">(opsional, maks. 3 foto)</span></label>
+                            <input type="file" id="foto" accept="image/*" multiple class="sr-only">
+                            <label for="foto" class="photo-drop" id="photoDrop">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                                <span><b>Tambah foto</b><small>Ambil foto atau pilih dari galeri</small></span>
+                            </label>
+                            <ul class="photo-list" id="photoList" aria-live="polite"></ul>
+                            <p class="photo-err" id="photoErr" role="alert" hidden></p>
+                        </div>
+
                         <button type="submit" class="btn btn-submit" id="btnSubmit">Kirim laporan</button>
                     </form>
                 </div>
