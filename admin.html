@@ -70,6 +70,19 @@
         </div>
     </form>
 </dialog>
+<dialog id="photoDialog" class="pc-dialog photo-dialog" aria-label="Foto laporan">
+    <div class="pc-card edit-card">
+        <button type="button" class="pc-close" id="photoClose" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <h2 id="photoTitle" class="pc-title">Foto laporan</h2>
+        <p class="pc-sub" id="photoSub"></p>
+        <div class="photo-view"><img id="photoImg" alt=""></div>
+        <div class="pc-actions">
+            <button type="button" class="pc-step" id="photoPrev" aria-label="Foto sebelumnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <button type="button" class="pc-step" id="photoNext" aria-label="Foto berikutnya"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <a class="btn btn-ghost" id="photoOpen" href="#">Buka ukuran penuh</a>
+        </div>
+    </div>
+</dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <footer class="site-footer"><div class="wrap"><div class="f-bottom">Copyright &copy;2026 - Kelompok 7</div></div></footer>
