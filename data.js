@@ -1,7 +1,3 @@
-/* =====================================================================
-   DATA & PENGATURAN — file ini satu-satunya yang perlu kamu edit
-   untuk memperbarui kondisi komputer.
-   ===================================================================== */
 (function () {
     'use strict';
 
@@ -53,10 +49,24 @@
         }
     };
 
-    function readOverrides() {
-        try { return JSON.parse(localStorage.getItem('kik_pc_overrides') || '{}'); }
-        catch (e) { return {}; }
+    /* ---------- Penyimpanan (localStorage) ----------
+       kik_pc_overrides : kondisi komputer yang diubah (admin / laporan diterima)
+       kik_laporan      : semua laporan yang masuk                          */
+    var KEY_OVERRIDES = 'kik_pc_overrides';
+    var KEY_REPORTS = 'kik_laporan';
+
+    function readJSON(key, fallback) {
+        try {
+            var v = JSON.parse(localStorage.getItem(key));
+            return v == null ? fallback : v;
+        } catch (e) { return fallback; }
     }
+    function writeJSON(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+        catch (e) { return false; }
+    }
+
+    function readOverrides() { return readJSON(KEY_OVERRIDES, {}); }
 
     function getPc(lab, n) {
         var issue = (PC_ISSUES[lab] || {})[n];
@@ -76,25 +86,93 @@
     function setPc(lab, n, status, note) {
         var overrides = readOverrides();
         overrides[lab + '-' + n] = { status: status, note: note || '' };
-        localStorage.setItem('kik_pc_overrides', JSON.stringify(overrides));
+        return writeJSON(KEY_OVERRIDES, overrides);
     }
 
-    function getReports() {
-        try { return JSON.parse(localStorage.getItem('kik_laporan') || '[]'); }
-        catch (e) { return []; }
+    function getReports() { return readJSON(KEY_REPORTS, []); }
+
+    function saveReports(reports) { return writeJSON(KEY_REPORTS, reports); }
+
+    function addReport(report) {
+        var all = getReports();
+        all.push(report);
+        return writeJSON(KEY_REPORTS, all);
     }
 
-    function saveReports(reports) {
-        localStorage.setItem('kik_laporan', JSON.stringify(reports));
+    /* ---------- Laporan -> kondisi komputer ----------
+       Menunggu / Ditolak : tidak mengubah kondisi komputer
+       Diterima           : Parah/Sedang -> rusak, Ringan -> sedang diperbaiki
+       Diproses           : sedang diperbaiki
+       Selesai            : baik
+       Jika laporan dikembalikan ke Menunggu/Ditolak, kondisi komputer
+       dikembalikan seperti sebelum laporan diterima.                     */
+    var REPORT_STATUSES = ['Menunggu', 'Diterima', 'Diproses', 'Selesai', 'Ditolak'];
+    var ACTIVE = { Diterima: 1, Diproses: 1, Selesai: 1 };
+
+    function reportLocation(r) {
+        var lab = parseInt(String(r.lab).replace(/\D/g, ''), 10);
+        var n = parseInt(r.nomorKomputer, 10);
+        if (!(lab >= 1 && lab <= LAB_COUNT) || !(n >= 1 && n <= PC_PER_LAB)) return null;
+        return { lab: lab, n: n, key: lab + '-' + n };
     }
 
+    function pcStatusFor(report, reportStatus) {
+        if (reportStatus === 'Selesai') return 'baik';
+        if (reportStatus === 'Diproses') return 'diperbaiki';
+        return report.kondisi === 'Ringan' ? 'diperbaiki' : 'rusak';
+    }
+
+    function reportNote(report, reportStatus) {
+        if (reportStatus === 'Selesai') return 'Perbaikan selesai (laporan ' + report.id + ').';
+        var text = String(report.kerusakan || '').replace(/\s+/g, ' ').trim();
+        if (text.length > 100) text = text.slice(0, 97) + '...';
+        return 'Laporan ' + report.id + ': ' + text;
+    }
+
+    /* Mengembalikan { ok, pcChanged, lab, n, pcStatus } atau false jika laporan tidak ada */
     function updateReport(id, status) {
         var reports = getReports();
         var report = reports.find(function (r) { return r.id === id; });
-        if (!report) return false;
+        if (!report || REPORT_STATUSES.indexOf(status) < 0) return false;
+
+        var old = report.statusLaporan || 'Menunggu';
+        var loc = reportLocation(report);
+        var result = { ok: true, pcChanged: false, lab: loc && loc.lab, n: loc && loc.n, pcStatus: null };
+
+        if (loc) {
+            var overrides = readOverrides();
+            if (ACTIVE[status]) {
+                if (!ACTIVE[old]) {                       // baru diterima: simpan kondisi sebelumnya
+                    report.prevSaved = true;
+                    report.prev = overrides[loc.key] || null;
+                }
+                var st = pcStatusFor(report, status);
+                overrides[loc.key] = { status: st, note: reportNote(report, status), reportId: report.id };
+                result.pcChanged = true; result.pcStatus = st;
+            } else if (ACTIVE[old] && report.prevSaved) { // dibatalkan: pulihkan bila belum diubah pihak lain
+                var cur = overrides[loc.key];
+                if (cur && cur.reportId === report.id) {
+                    if (report.prev) overrides[loc.key] = report.prev; else delete overrides[loc.key];
+                    result.pcChanged = true;
+                    result.pcStatus = getPcStatusFrom(loc.lab, loc.n, overrides);
+                }
+                report.prevSaved = false;
+                delete report.prev;
+            }
+            if (!writeJSON(KEY_OVERRIDES, overrides)) return false;
+        }
+
         report.statusLaporan = status;
-        saveReports(reports);
-        return true;
+        report.diperbaruiPada = new Date().toISOString();
+        if (!saveReports(reports)) return false;
+        return result;
+    }
+
+    function getPcStatusFrom(lab, n, overrides) {
+        var custom = overrides[lab + '-' + n];
+        if (custom) return custom.status;
+        var issue = (PC_ISSUES[lab] || {})[n];
+        return issue ? issue.status : 'baik';
     }
 
     function labSummary(lab) {
@@ -121,6 +199,9 @@
         setPc: setPc,
         getReports: getReports,
         saveReports: saveReports,
+        addReport: addReport,
+        REPORT_STATUSES: REPORT_STATUSES,
+        STORAGE_KEYS: [KEY_OVERRIDES, KEY_REPORTS],
         updateReport: updateReport,
         labSummary: labSummary,
         totalSummary: totalSummary
