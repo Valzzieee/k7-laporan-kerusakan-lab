@@ -316,6 +316,36 @@
             toast('Komputer ' + editing.n + ' diperbarui: ' + K.STATUS[status].label.toLowerCase());
         });
 
+        /* ----- penampil foto laporan ----- */
+        var pdlg = $('#photoDialog'), pcur = { r: null, i: 0 };
+        function showPhoto() {
+            var f = pcur.r.foto;
+            $('#photoImg').src = f[pcur.i];
+            $('#photoImg').alt = 'Foto ' + (pcur.i + 1) + ' laporan ' + pcur.r.id;
+            $('#photoTitle').textContent = 'Foto ' + (pcur.i + 1) + ' dari ' + f.length;
+            $('#photoSub').textContent = pcur.r.id + ' · ' + pcur.r.lab + ' / Komputer ' + pcur.r.nomorKomputer;
+            $('#photoPrev').disabled = pcur.i <= 0;
+            $('#photoNext').disabled = pcur.i >= f.length - 1;
+        }
+        function openPhoto(r, i) {
+            pcur = { r: r, i: i }; showPhoto();
+            if (typeof pdlg.showModal === 'function') pdlg.showModal(); else pdlg.setAttribute('open', '');
+        }
+        $('#photoOpen').addEventListener('click', function (e) {
+            e.preventDefault();   // data: URL diblokir browser di tab baru, jadi dibuka lewat blob
+            fetch(pcur.r.foto[pcur.i]).then(function (x) { return x.blob(); }).then(function (bl) {
+                window.open(URL.createObjectURL(bl), '_blank');
+            });
+        });
+        $('#photoClose').addEventListener('click', function () { pdlg.close(); });
+        pdlg.addEventListener('click', function (e) { if (e.target === pdlg) pdlg.close(); });
+        $('#photoPrev').addEventListener('click', function () { if (pcur.i > 0) { pcur.i--; showPhoto(); } });
+        $('#photoNext').addEventListener('click', function () { if (pcur.i < pcur.r.foto.length - 1) { pcur.i++; showPhoto(); } });
+        pdlg.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowLeft' && pcur.i > 0) { pcur.i--; showPhoto(); }
+            if (e.key === 'ArrowRight' && pcur.i < pcur.r.foto.length - 1) { pcur.i++; showPhoto(); }
+        });
+
         function renderReports() {
             var reports = K.getReports();
             var body = $('#adminReports');
@@ -334,6 +364,19 @@
                 ];
                 cells.forEach(function (c) {
                     var td = document.createElement('td'); td.setAttribute('data-label', c[0]); td.textContent = c[1]; tr.appendChild(td);
+                    if (c[0] === 'Keluhan' && r.foto && r.foto.length) {
+                        var strip = el('div', 'thumb-strip');
+                        r.foto.forEach(function (src, i) {
+                            var tb = el('button', 'thumb');
+                            tb.type = 'button';
+                            tb.setAttribute('aria-label', 'Buka foto ' + (i + 1) + ' dari ' + r.foto.length + ' untuk laporan ' + r.id);
+                            var im = document.createElement('img'); im.src = src; im.alt = '';
+                            tb.appendChild(im);
+                            tb.addEventListener('click', function () { openPhoto(r, i); });
+                            strip.appendChild(tb);
+                        });
+                        td.appendChild(strip);
+                    }
                 });
                 var td = document.createElement('td');
                 td.setAttribute('data-label', 'Status');
@@ -376,7 +419,7 @@
         renderReports();
         /* data berubah dari tab lain (mis. laporan baru masuk) -> segarkan tanpa reload */
         onDataChange(function () {
-            if (dlg.open) return;
+            if (dlg.open || pdlg.open) return;
             renderStats(); renderComputers(); renderReports();
         });
     }
@@ -640,6 +683,64 @@
         updateHint();
         onDataChange(updateHint);
 
+        /* ----- foto opsional: dikecilkan lalu disimpan sebagai data URL ----- */
+        var MAX_PHOTOS = 3;
+        var photos = [];
+        var fileIn = $('#foto'), photoList = $('#photoList'), photoErr = $('#photoErr'), photoDrop = $('#photoDrop');
+
+        function photoError(msg) { photoErr.textContent = msg || ''; photoErr.hidden = !msg; }
+
+        function shrink(file) {
+            return new Promise(function (resolve, reject) {
+                var url = URL.createObjectURL(file);
+                var img = new Image();
+                img.onload = function () {
+                    var max = 960, w = img.naturalWidth, h = img.naturalHeight;
+                    var scale = Math.min(1, max / Math.max(w, h));
+                    var c = document.createElement('canvas');
+                    c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+                    var ctx = c.getContext('2d');
+                    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+                    ctx.drawImage(img, 0, 0, c.width, c.height);
+                    URL.revokeObjectURL(url);
+                    resolve(c.toDataURL('image/jpeg', 0.68));
+                };
+                img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+                img.src = url;
+            });
+        }
+
+        function renderPhotos() {
+            photoList.innerHTML = '';
+            photos.forEach(function (src, i) {
+                var li = el('li', 'photo-item');
+                var im = document.createElement('img'); im.src = src; im.alt = 'Foto ' + (i + 1);
+                var rm = el('button', 'photo-remove', ICON.cross);
+                rm.type = 'button'; rm.setAttribute('aria-label', 'Hapus foto ' + (i + 1));
+                rm.addEventListener('click', function () { photos.splice(i, 1); renderPhotos(); photoError(''); });
+                li.appendChild(im); li.appendChild(rm); photoList.appendChild(li);
+            });
+            photoDrop.hidden = photos.length >= MAX_PHOTOS;
+        }
+
+        fileIn.addEventListener('change', function () {
+            var files = Array.prototype.slice.call(fileIn.files);
+            fileIn.value = '';
+            photoError('');
+            var room = MAX_PHOTOS - photos.length;
+            var images = files.filter(function (f) { return /^image\//.test(f.type); });
+            var msg = '';
+            if (images.length < files.length) msg = 'Hanya file gambar yang bisa dilampirkan.';
+            if (images.length > room) { images = images.slice(0, room); msg = 'Maksimal ' + MAX_PHOTOS + ' foto.'; }
+            Promise.all(images.map(function (f) {
+                return shrink(f).catch(function () { msg = 'Sebagian foto tidak bisa dibaca.'; return null; });
+            })).then(function (out) {
+                out.forEach(function (d) { if (d) photos.push(d); });
+                renderPhotos();
+                photoError(msg);
+            });
+        });
+
         form.addEventListener('submit', function (e) {
             e.preventDefault();
             errBox.classList.remove('show');
@@ -649,6 +750,7 @@
             data.id = 'LK-' + Date.now().toString(36).toUpperCase().slice(-6);
             data.waktu = new Date().toISOString();
             data.statusLaporan = 'Menunggu';
+            data.foto = photos.slice();
 
             btn.disabled = true;
             btn.textContent = 'Mengirim...';
@@ -665,9 +767,12 @@
 
             send.then(function () {
                 if (!K.addReport(data)) throw new Error('storage');
+                photos = []; renderPhotos(); photoError('');
                 showSuccess(data);
-            }).catch(function () {
-                errBox.textContent = 'Laporan belum terkirim. Periksa koneksi internet dan pengaturan penyimpanan browser, lalu coba lagi.';
+            }).catch(function (err) {
+                errBox.textContent = (err && err.message === 'storage' && photos.length)
+                    ? 'Laporan belum terkirim karena penyimpanan browser penuh. Coba kurangi atau hapus foto, lalu kirim lagi.'
+                    : 'Laporan belum terkirim. Periksa koneksi internet dan pengaturan penyimpanan browser, lalu coba lagi.';
                 errBox.classList.add('show');
             }).then(function () {
                 btn.disabled = false;
@@ -678,7 +783,7 @@
         function showSuccess(d) {
             var r = $('#receipt');
             r.innerHTML = '';
-            [['Nomor laporan', d.id], ['Lokasi', d.lab + ', komputer ' + d.nomorKomputer], ['Kondisi', d.kondisi], ['Pelapor', d.nama + ' (' + d.kelas + ')']]
+            [['Nomor laporan', d.id], ['Lokasi', d.lab + ', komputer ' + d.nomorKomputer], ['Kondisi', d.kondisi], ['Foto', d.foto && d.foto.length ? d.foto.length + ' foto terlampir' : 'Tanpa foto'], ['Pelapor', d.nama + ' (' + d.kelas + ')']]
                 .forEach(function (row) {
                     var div = el('div');
                     div.appendChild(el('dt')).textContent = row[0];
